@@ -1,0 +1,640 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Lab mTLS — Merchant ↔ Payment Gateway",
+    "description": "Laboratório de comunicação HTTPS/mTLS entre merchant-api (Sistema A) e payment-gateway (Sistema B).\n\n## Como usar\n1. Importe também o environment `Lab-mTLS.postman_environment.json`\n2. Selecione o environment **Lab mTLS - local**\n3. Para requests HTTP lab: não precisa de certificado\n4. Para requests HTTPS mTLS: configure o certificado do lab-client no Postman (veja README.md nesta pasta)\n\n## Fluxo E2E sugerido\n1. Pasta **01 - E2E (HTTP lab)** → Criar pagamento\n2. Aguarde ~3s\n3. Consultar pagamento (status deve ser CONFIRMED)\n4. Opcional: listar no gateway",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - E2E (HTTP lab)",
+      "description": "Use estas requests no browser-friendly HTTP. O mTLS entre os sistemas acontece por baixo.",
+      "item": [
+        {
+          "name": "1. Criar pagamento (dispara mTLS A→B + webhook B→A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "if (body.paymentId) {",
+                  "  pm.environment.set('paymentId', body.paymentId);",
+                  "}",
+                  "if (body.gatewayPaymentId) {",
+                  "  pm.environment.set('gatewayPaymentId', body.gatewayPaymentId);",
+                  "}",
+                  "",
+                  "pm.test('status PENDING', function () {",
+                  "  pm.expect(body.status).to.eql('PENDING');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"order-postman-1001\",\n  \"amount\": 149.90,\n  \"currency\": \"BRL\",\n  \"customerEmail\": \"aluno@lab-mtls.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            },
+            "description": "Cadastra pagamento no merchant. Por baixo, merchant chama o gateway via mTLS e depois recebe o webhook via mTLS."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Consultar pagamento (após ~3s → CONFIRMED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "console.log('status atual:', body.status);",
+                  "",
+                  "pm.test('pagamento encontrado', function () {",
+                  "  pm.expect(body.paymentId).to.eql(pm.environment.get('paymentId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments/{{paymentId}}",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "{{paymentId}}"
+              ]
+            },
+            "description": "Aguarde ~3 segundos após criar o pagamento. O status deve mudar para CONFIRMED."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Listar pagamentos no merchant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Listar pagamentos no gateway",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttp}}/api/payments",
+              "host": [
+                "{{gatewayHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Merchant API (HTTP lab :8080)",
+      "item": [
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/",
+              "host": [
+                "{{merchantHttp}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/actuator/health",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "OpenAPI JSON",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/v3/api-docs",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Criar pagamento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"order-postman-2001\",\n  \"amount\": 79.50,\n  \"currency\": \"BRL\",\n  \"customerEmail\": \"merchant-http@lab-mtls.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Listar pagamentos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar pagamento por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttp}}/api/payments/{{paymentId}}",
+              "host": [
+                "{{merchantHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "{{paymentId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Payment Gateway (HTTP lab :8081)",
+      "item": [
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttp}}/",
+              "host": [
+                "{{gatewayHttp}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttp}}/actuator/health",
+              "host": [
+                "{{gatewayHttp}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "OpenAPI JSON",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttp}}/v3/api-docs",
+              "host": [
+                "{{gatewayHttp}}"
+              ],
+              "path": [
+                "v3",
+                "api-docs"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Registrar pagamento (direto no gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body.gatewayPaymentId) {",
+                  "  pm.environment.set('gatewayPaymentId', body.gatewayPaymentId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"merchantPaymentId\": \"pay_postman_manual\",\n  \"orderId\": \"order-direct-9001\",\n  \"amount\": 49.90,\n  \"currency\": \"BRL\",\n  \"customerEmail\": \"direto@lab-mtls.local\",\n  \"webhookUrl\": \"https://merchant-api:8443/api/webhooks/payment-confirmation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{gatewayHttp}}/api/payments/register",
+              "host": [
+                "{{gatewayHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "register"
+              ]
+            },
+            "description": "Chama o gateway isoladamente. O webhookUrl aponta para o hostname Docker (mTLS)."
+          },
+          "response": []
+        },
+        {
+          "name": "Listar pagamentos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttp}}/api/payments",
+              "host": [
+                "{{gatewayHttp}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - HTTPS mTLS (precisa do certificado no Postman)",
+      "description": "Estas requests usam as portas 8443/8444. Configure o certificado lab-client antes (README.md).",
+      "item": [
+        {
+          "name": "Merchant — Info (mTLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttps}}/",
+              "host": [
+                "{{merchantHttps}}"
+              ]
+            },
+            "description": "Sem certificado → falha no handshake. Com lab-client → 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Merchant — Criar pagamento (mTLS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body.paymentId) {",
+                  "  pm.environment.set('paymentId', body.paymentId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"order-mtls-3001\",\n  \"amount\": 210.00,\n  \"currency\": \"BRL\",\n  \"customerEmail\": \"mtls@lab-mtls.local\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{merchantHttps}}/api/payments",
+              "host": [
+                "{{merchantHttps}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Merchant — Listar pagamentos (mTLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{merchantHttps}}/api/payments",
+              "host": [
+                "{{merchantHttps}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway — Info (mTLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttps}}/",
+              "host": [
+                "{{gatewayHttps}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway — Listar pagamentos (mTLS)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayHttps}}/api/payments",
+              "host": [
+                "{{gatewayHttps}}"
+              ],
+              "path": [
+                "api",
+                "payments"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "merchantHttp",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "gatewayHttp",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "merchantHttps",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "gatewayHttps",
+      "value": "https://localhost:8444"
+    },
+    {
+      "key": "paymentId",
+      "value": "pay_replace_me"
+    },
+    {
+      "key": "gatewayPaymentId",
+      "value": "gw_replace_me"
+    }
+  ]
+}

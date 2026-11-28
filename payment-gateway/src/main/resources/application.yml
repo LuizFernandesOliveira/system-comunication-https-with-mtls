@@ -1,0 +1,51 @@
+server:
+  port: 8444
+  ssl:
+    bundle: server
+    client-auth: need
+
+spring:
+  application:
+    name: payment-gateway
+  ssl:
+    bundle:
+      jks:
+        server:
+          keystore:
+            location: file:/certs/payment-gateway/keystore.p12
+            password: changeit
+            type: PKCS12
+          key:
+            alias: payment-gateway
+          truststore:
+            location: file:/certs/payment-gateway/truststore.p12
+            password: changeit
+            type: PKCS12
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+
+lab:
+  http-port: 8081
+  confirmation-delay-ms: 2000
+
+logging:
+  level:
+    root: INFO
+    com.lab.gateway: DEBUG
+    org.springframework.web: INFO

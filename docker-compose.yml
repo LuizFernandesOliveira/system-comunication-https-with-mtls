@@ -1,0 +1,68 @@
+# =============================================================================
+# Laboratório mTLS — Merchant API ↔ Payment Gateway
+# =============================================================================
+# Pré-requisito: gerar certificados antes
+#   ./scripts/generate-certs.sh
+#   (ou ./scripts/generate-certs-docker.sh)
+#
+# Subir:
+#   docker compose up --build
+#
+# Swagger UI (browser, sem mTLS):
+#   merchant-api:    http://localhost:8080/swagger-ui.html
+#   payment-gateway: http://localhost:8081/swagger-ui.html
+#
+# HTTPS mTLS (sistemas / curl com cert):
+#   merchant-api:    https://localhost:8443
+#   payment-gateway: https://localhost:8444
+# =============================================================================
+
+services:
+  merchant-api:
+    build: ./merchant-api
+    container_name: merchant-api
+    hostname: merchant-api
+    ports:
+      - "8080:8080"   # HTTP lab → Swagger UI
+      - "8443:8443"   # HTTPS mTLS
+    volumes:
+      - ./certs:/certs:ro
+    networks:
+      - mtls-lab
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "keytool -printcert -sslserver localhost:8443 >/dev/null 2>&1 || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  payment-gateway:
+    build: ./payment-gateway
+    container_name: payment-gateway
+    hostname: payment-gateway
+    ports:
+      - "8081:8081"   # HTTP lab → Swagger UI
+      - "8444:8444"   # HTTPS mTLS
+    volumes:
+      - ./certs:/certs:ro
+    networks:
+      - mtls-lab
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "keytool -printcert -sslserver localhost:8444 >/dev/null 2>&1 || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+networks:
+  mtls-lab:
+    driver: bridge
+    name: mtls-lab

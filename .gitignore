@@ -1,0 +1,19 @@
+# Certificados gerados (contêm chaves privadas)
+certs/
+
+# Maven
+**/target/
+**/.mvn/
+**/pom.xml.tag
+**/pom.xml.releaseBackup
+**/pom.xml.versionsBackup
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+
+# Logs
+*.log

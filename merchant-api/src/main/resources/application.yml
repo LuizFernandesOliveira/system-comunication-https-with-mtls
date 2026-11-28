@@ -1,0 +1,57 @@
+server:
+  port: 8443
+  ssl:
+    # Usa o SSL bundle "server" (keystore + truststore) definido abaixo
+    bundle: server
+    # need = mTLS obrigatório na porta HTTPS
+    client-auth: need
+
+spring:
+  application:
+    name: merchant-api
+  ssl:
+    bundle:
+      jks:
+        server:
+          keystore:
+            location: file:/certs/merchant-api/keystore.p12
+            password: changeit
+            type: PKCS12
+          key:
+            alias: merchant-api
+          truststore:
+            location: file:/certs/merchant-api/truststore.p12
+            password: changeit
+            type: PKCS12
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+
+lab:
+  http-port: 8080
+  payment-gateway:
+    base-url: https://payment-gateway:8444
+  webhook:
+    url: https://merchant-api:8443/api/webhooks/payment-confirmation
+
+logging:
+  level:
+    root: INFO
+    com.lab.merchant: DEBUG
+    org.springframework.web: INFO
+    org.apache.catalina: INFO
